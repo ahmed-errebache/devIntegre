@@ -59,6 +59,14 @@ class Event
     #[Assert\Positive]
     private int $capacity = 50;
 
+    /**
+     * Prix en centimes (500 = 5,00 €). 0 = gratuit : pas de passage par Stripe.
+     * Entier plutôt que float : pas d'erreur d'arrondi, et c'est l'unité attendue par Stripe.
+     */
+    #[ORM\Column(options: ['default' => 0])]
+    #[Assert\PositiveOrZero]
+    private int $price = 0;
+
     /** @var Collection<int, Registration> */
     #[ORM\OneToMany(targetEntity: Registration::class, mappedBy: 'event')]
     private Collection $registrations;
@@ -131,6 +139,23 @@ class Event
         $this->capacity = $capacity;
 
         return $this;
+    }
+
+    public function getPrice(): int
+    {
+        return $this->price;
+    }
+
+    public function setPrice(int $price): static
+    {
+        $this->price = $price;
+
+        return $this;
+    }
+
+    public function isFree(): bool
+    {
+        return 0 === $this->price;
     }
 
     /**
