@@ -56,6 +56,15 @@ class Registration
     #[Groups(['registration:read'])]
     private ?\DateTimeImmutable $createdAt = null;
 
+    /** Identifiant de la session Stripe Checkout (événements payants uniquement). */
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $checkoutSessionId = null;
+
+    /** Page de paiement Stripe : le front y redirige l'utilisateur, ou lui propose « Payer » plus tard. */
+    #[ORM\Column(type: 'text', nullable: true)]
+    #[Groups(['registration:read'])]
+    private ?string $checkoutUrl = null;
+
     #[ORM\Column(length: 30, enumType: RegistrationStatus::class)]
     #[Groups(['registration:read'])]
     private RegistrationStatus $status = RegistrationStatus::Confirmed;
@@ -109,6 +118,24 @@ class Registration
     public function setStatus(RegistrationStatus $status): static
     {
         $this->status = $status;
+
+        return $this;
+    }
+
+    public function getCheckoutSessionId(): ?string
+    {
+        return $this->checkoutSessionId;
+    }
+
+    public function getCheckoutUrl(): ?string
+    {
+        return $this->checkoutUrl;
+    }
+
+    public function attachCheckout(string $sessionId, string $url): static
+    {
+        $this->checkoutSessionId = $sessionId;
+        $this->checkoutUrl = $url;
 
         return $this;
     }

@@ -10,6 +10,8 @@ export interface RegistrationItem {
   event: string;
   createdAt: string;
   status: 'confirmed' | 'pending_payment' | 'paid';
+  /** Page de paiement Stripe, pour un événement payant (ticket 2). */
+  checkoutUrl: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

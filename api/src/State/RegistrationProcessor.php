@@ -8,22 +8,29 @@ use App\Entity\Event;
 use App\Entity\Registration;
 use App\Entity\User;
 use App\Enum\RegistrationStatus;
+use App\Payment\PaymentGateway;
+use App\Payment\PaymentUnavailableException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
  * Inscription à un événement, sûre face aux requêtes simultanées.
  *
- * 1. BEGIN
- * 2. SELECT ... FROM event WHERE id = ? FOR UPDATE   (les autres requêtes attendent ici)
- * 3. SELECT COUNT(*) FROM registration WHERE event_id = ?
- * 4. INSERT INTO registration ...
- * 5. COMMIT                                          (le verrou est libéré)
+ * Étape 1 : réserver la place (transaction courte, verrou sur l'événement)
+ *   1. BEGIN
+ *   2. SELECT ... FROM event WHERE id = ? FOR UPDATE   (les autres requêtes attendent ici)
+ *   3. SELECT COUNT(*) FROM registration WHERE event_id = ?
+ *   4. INSERT INTO registration ...
+ *   5. COMMIT                                          (le verrou est libéré)
+ *
+ * Étape 2 (événement payant) : créer la session Stripe Checkout, HORS transaction,
+ * pour ne pas garder le verrou pendant un appel réseau qui peut prendre plusieurs secondes.
  *
  * @implements ProcessorInterface<Registration, Registration>
  */
@@ -32,6 +39,7 @@ final class RegistrationProcessor implements ProcessorInterface
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly Security $security,
+        private readonly PaymentGateway $paymentGateway,
     ) {
     }
 
@@ -42,11 +50,22 @@ final class RegistrationProcessor implements ProcessorInterface
             throw new AccessDeniedHttpException();
         }
 
+        $registration = $this->reservePlace($data, $user);
+
+        if (RegistrationStatus::PendingPayment === $registration->getStatus()) {
+            $this->startPayment($registration);
+        }
+
+        return $registration;
+    }
+
+    private function reservePlace(Registration $registration, User $user): Registration
+    {
         $conn = $this->em->getConnection();
         $conn->beginTransaction();
 
         try {
-            $event = $this->em->find(Event::class, $data->getEvent()->getId(), LockMode::PESSIMISTIC_WRITE);
+            $event = $this->em->find(Event::class, $registration->getEvent()->getId(), LockMode::PESSIMISTIC_WRITE);
             $repository = $this->em->getRepository(Registration::class);
 
             if ($event->getStartsAt() < new \DateTimeImmutable()) {
@@ -55,20 +74,21 @@ final class RegistrationProcessor implements ProcessorInterface
             if ($repository->count(['participant' => $user, 'event' => $event]) > 0) {
                 throw new ConflictHttpException('Vous êtes déjà inscrit à cet événement.');
             }
+            // Les inscriptions en attente de paiement comptent dans la jauge : la place est réservée
             if ($repository->count(['event' => $event]) >= $event->getCapacity()) {
                 throw new ConflictHttpException('Événement complet.');
             }
 
-            $data
+            $registration
                 ->setParticipant($user)
                 ->setCreatedAt(new \DateTimeImmutable())
-                ->setStatus(RegistrationStatus::Confirmed);
+                ->setStatus($event->isFree() ? RegistrationStatus::Confirmed : RegistrationStatus::PendingPayment);
 
-            $this->em->persist($data);
+            $this->em->persist($registration);
             $this->em->flush();
             $conn->commit();
 
-            return $data;
+            return $registration;
         } catch (UniqueConstraintViolationException) {
             // Filet de sécurité : la base refuse le doublon (participant, event)
             $this->rollBack();
@@ -77,6 +97,23 @@ final class RegistrationProcessor implements ProcessorInterface
             $this->rollBack();
             throw $e;
         }
+    }
+
+    private function startPayment(Registration $registration): void
+    {
+        try {
+            $checkout = $this->paymentGateway->createCheckout($registration);
+        } catch (PaymentUnavailableException $e) {
+            // Stripe injoignable : on annule la réservation pour ne pas bloquer une place
+            // qu'aucune session de paiement ne pourra jamais libérer. L'utilisateur réessaie plus tard.
+            $this->em->remove($registration);
+            $this->em->flush();
+
+            throw new ServiceUnavailableHttpException(60, $e->getMessage(), $e);
+        }
+
+        $registration->attachCheckout($checkout->id, $checkout->url);
+        $this->em->flush();
     }
 
     private function rollBack(): void

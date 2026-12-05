@@ -1,5 +1,5 @@
-import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import {
   apiErrorMessage,
@@ -10,9 +10,20 @@ import { EventItem, EventService } from './event.service';
 
 @Component({
   selector: 'app-event-list',
-  imports: [DatePipe],
+  imports: [CurrencyPipe, DatePipe],
   template: `
     <h1>Événements à venir</h1>
+
+    @if (payment() === 'success') {
+      <p class="notice notice-ok" role="status">
+        Paiement reçu. Ton inscription sera confirmée dans quelques secondes (dès que Stripe nous
+        le confirme).
+      </p>
+    } @else if (payment() === 'cancel') {
+      <p class="notice" role="status">
+        Paiement annulé. Ta place reste réservée 30 minutes : clique sur « Payer » pour réessayer.
+      </p>
+    }
 
     @if (error()) {
       <p class="error" role="alert">{{ error() }}</p>
@@ -25,9 +36,14 @@ import { EventItem, EventService } from './event.service';
           <li class="card">
             <h2>{{ event.title }}</h2>
             <p>{{ event.startsAt | date: 'EEEE d MMMM y, HH:mm' }} · {{ event.location }}</p>
+            <p class="price">
+              {{ event.free ? 'Gratuit' : (event.price / 100 | currency: 'EUR') }}
+            </p>
 
             <p class="places">
-              @if (registration) {
+              @if (registration?.status === 'pending_payment') {
+                <span class="badge badge-wait">Paiement en attente</span>
+              } @else if (registration) {
                 <span class="badge badge-ok">Inscrit</span>
               }
               @if (event.remainingPlaces === 0) {
@@ -38,6 +54,9 @@ import { EventItem, EventService } from './event.service';
               </span>
             </p>
 
+            @if (registration?.status === 'pending_payment' && registration?.checkoutUrl) {
+              <a class="button" [href]="registration?.checkoutUrl">Payer</a>
+            }
             @if (registration) {
               <button
                 type="button"
@@ -53,7 +72,7 @@ import { EventItem, EventService } from './event.service';
                 [disabled]="busy() === event.id || event.remainingPlaces === 0"
                 (click)="register(event)"
               >
-                S'inscrire
+                {{ event.free ? "S'inscrire" : "S'inscrire et payer" }}
               </button>
             }
 
@@ -71,6 +90,9 @@ import { EventItem, EventService } from './event.service';
 export class EventList {
   private readonly eventService = inject(EventService);
   private readonly registrationService = inject(RegistrationService);
+
+  /** ?payment=success|cancel, ajouté par Stripe au retour du paiement (withComponentInputBinding). */
+  readonly payment = input<string>();
 
   protected readonly events = signal<EventItem[] | null>(null);
   protected readonly registrations = signal<RegistrationItem[]>([]);
@@ -97,6 +119,11 @@ export class EventList {
     this.startAction(event.id);
     this.registrationService.register(event.id).subscribe({
       next: (registration) => {
+        if (registration.checkoutUrl) {
+          // Événement payant : direction la page de paiement Stripe
+          window.location.href = registration.checkoutUrl;
+          return;
+        }
         this.registrations.update((list) => [...list, registration]);
         this.updatePlaces(event.id, -1);
         this.busy.set(null);

@@ -12,6 +12,9 @@ export interface EventItem {
   capacity: number;
   /** Calculé par l'API : capacity - nombre d'inscriptions (ticket 1). */
   remainingPlaces: number;
+  /** Prix en centimes (500 = 5,00 €), 0 = gratuit (ticket 2). */
+  price: number;
+  free: boolean;
 }
 
 /** Collection au format JSON-LD / Hydra renvoyée par API Platform. */
