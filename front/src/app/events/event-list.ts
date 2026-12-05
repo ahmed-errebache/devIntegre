@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import {
   apiErrorMessage,
@@ -43,6 +43,8 @@ import { EventItem, EventService } from './event.service';
             <p class="places">
               @if (registration?.status === 'pending_payment') {
                 <span class="badge badge-wait">Paiement en attente</span>
+              } @else if (registration?.status === 'paid') {
+                <span class="badge badge-ok">Payé</span>
               } @else if (registration) {
                 <span class="badge badge-ok">Inscrit</span>
               }
@@ -87,7 +89,7 @@ import { EventItem, EventService } from './event.service';
     }
   `,
 })
-export class EventList {
+export class EventList implements OnInit {
   private readonly eventService = inject(EventService);
   private readonly registrationService = inject(RegistrationService);
 
@@ -109,6 +111,13 @@ export class EventList {
 
   constructor() {
     this.load();
+  }
+
+  ngOnInit(): void {
+    if (this.payment() === 'success') {
+      // Le webhook Stripe arrive en général une à deux secondes après le retour du navigateur
+      setTimeout(() => this.load(), 3000);
+    }
   }
 
   protected registrationFor(event: EventItem): RegistrationItem | undefined {
