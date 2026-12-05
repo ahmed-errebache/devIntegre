@@ -9,8 +9,11 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use App\Repository\EventRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Serializer\Attribute\Ignore;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -55,6 +58,15 @@ class Event
     #[ORM\Column]
     #[Assert\Positive]
     private int $capacity = 50;
+
+    /** @var Collection<int, Registration> */
+    #[ORM\OneToMany(targetEntity: Registration::class, mappedBy: 'event')]
+    private Collection $registrations;
+
+    public function __construct()
+    {
+        $this->registrations = new ArrayCollection();
+    }
 
     public function getId(): ?int
     {
@@ -119,5 +131,22 @@ class Event
         $this->capacity = $capacity;
 
         return $this;
+    }
+
+    /**
+     * Pas exposé dans l'API (#[Ignore]) : sinon tout le monde verrait les inscriptions des autres.
+     *
+     * @return Collection<int, Registration>
+     */
+    #[Ignore]
+    public function getRegistrations(): Collection
+    {
+        return $this->registrations;
+    }
+
+    /** Exposé dans l'API sous le nom « remainingPlaces ». */
+    public function getRemainingPlaces(): int
+    {
+        return max(0, $this->capacity - $this->registrations->count());
     }
 }
