@@ -91,3 +91,34 @@ button:disabled {
 .error {
   color: #b42318;
 }
+
+/* Ticket 1 : places restantes, badges et boutons d'inscription */
+.places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.badge {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+}
+
+.badge-ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-full {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+button.secondary {
+  background: #fff;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}

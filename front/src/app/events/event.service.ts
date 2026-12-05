@@ -10,10 +10,12 @@ export interface EventItem {
   startsAt: string;
   location: string;
   capacity: number;
+  /** Calculé par l'API : capacity - nombre d'inscriptions (ticket 1). */
+  remainingPlaces: number;
 }
 
 /** Collection au format JSON-LD / Hydra renvoyée par API Platform. */
-interface HydraCollection<T> {
+export interface HydraCollection<T> {
   member: T[];
   totalItems: number;
 }
