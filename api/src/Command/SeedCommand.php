@@ -29,6 +29,10 @@ final class SeedCommand
             ['user@eventflow.test', []],
             ['admin@eventflow.test', ['ROLE_ADMIN']],
         ];
+        // Ticket 1 : 10 comptes pour la démo de concurrence
+        foreach (range(1, 10) as $i) {
+            $users[] = ["user$i@eventflow.test", []];
+        }
         foreach ($users as [$email, $roles]) {
             if ($this->em->getRepository(User::class)->findOneBy(['email' => $email])) {
                 continue;
