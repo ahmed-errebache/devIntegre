@@ -16,8 +16,8 @@ import { EventItem, EventService } from './event.service';
 
     @if (payment() === 'success') {
       <p class="notice notice-ok" role="status">
-        Paiement reçu. Ton inscription sera confirmée dans quelques secondes (dès que Stripe nous
-        le confirme).
+        Paiement reçu. Ton inscription sera confirmée dans quelques secondes (dès que Stripe nous le
+        confirme).
       </p>
     } @else if (payment() === 'cancel') {
       <p class="notice" role="status">
