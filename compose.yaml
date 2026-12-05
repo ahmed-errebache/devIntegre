@@ -89,8 +89,9 @@ services:
       api:
         condition: service_healthy
 
-  # Ticket 2 : filet de sécurité, libère toutes les 5 minutes les places des paiements abandonnés
-  # (au cas où le webhook checkout.session.expired ne serait jamais arrivé).
+  # Tâches de rattrapage, toutes les 5 minutes :
+  # - ticket 2 : libère les places des paiements abandonnés (si le webhook « expired » n'est jamais arrivé)
+  # - ticket 3 : redemande les billets jamais envoyés (si RabbitMQ était en panne)
   scheduler:
     build: ./api
     image: eventflow-api
@@ -98,7 +99,7 @@ services:
     environment:
       <<: *api-env
       SKIP_SETUP: "1"
-    command: ["sh", "-c", "while true; do php bin/console app:registrations:expire; sleep 300; done"]
+    command: ["sh", "-c", "while true; do php bin/console app:registrations:expire; php bin/console app:tickets:send-missing; sleep 300; done"]
     restart: unless-stopped
     healthcheck:
       disable: true # celui de l'image FrankenPHP vise le serveur web, absent ici

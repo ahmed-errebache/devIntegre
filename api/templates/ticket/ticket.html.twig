@@ -1,0 +1,33 @@
+{# Billet PDF (ticket 3). dompdf gère un CSS simple : tableaux plutôt que flexbox. #}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: "DejaVu Sans", sans-serif; color: #1f2328; margin: 0; }
+        .ticket { border: 3px solid #4f46e5; border-radius: 12px; padding: 24px; }
+        .brand { color: #4f46e5; font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+        h1 { font-size: 24px; margin: 8px 0 16px; }
+        td { vertical-align: top; padding: 4px 0; font-size: 13px; }
+        .label { color: #656d76; width: 70px; }
+        .qr { text-align: center; margin-top: 20px; }
+        .code { font-family: "DejaVu Sans Mono", monospace; font-size: 10px; color: #656d76; }
+    </style>
+</head>
+<body>
+<div class="ticket">
+    <div class="brand">EVENTFLOW · BILLET</div>
+    <h1>{{ event.title }}</h1>
+    <table>
+        <tr><td class="label">Date</td><td>{{ event.startsAt|date('d/m/Y à H:i', 'Europe/Paris') }}</td></tr>
+        <tr><td class="label">Lieu</td><td>{{ event.location }}</td></tr>
+        <tr><td class="label">Participant</td><td>{{ email }}</td></tr>
+        <tr><td class="label">Tarif</td><td>{{ event.free ? 'Gratuit' : (event.price / 100)|number_format(2, ',', ' ') ~ ' €' }}</td></tr>
+    </table>
+    <div class="qr">
+        <img src="{{ qrCode }}" width="200" height="200" alt="QR code du billet">
+        <div class="code">{{ ticket.code.toRfc4122 }}</div>
+    </div>
+</div>
+</body>
+</html>

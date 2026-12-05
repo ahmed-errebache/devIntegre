@@ -65,6 +65,10 @@ class Registration
     #[Groups(['registration:read'])]
     private ?string $checkoutUrl = null;
 
+    /** Côté inverse : la colonne est dans la table ticket. */
+    #[ORM\OneToOne(mappedBy: 'registration')]
+    private ?Ticket $ticket = null;
+
     #[ORM\Column(length: 30, enumType: RegistrationStatus::class)]
     #[Groups(['registration:read'])]
     private RegistrationStatus $status = RegistrationStatus::Confirmed;
@@ -138,5 +142,23 @@ class Registration
         $this->checkoutUrl = $url;
 
         return $this;
+    }
+
+    public function getTicket(): ?Ticket
+    {
+        return $this->ticket;
+    }
+
+    /** Exposé dans l'API (« ticketReady ») : le front affiche « Mon billet ». */
+    #[Groups(['registration:read'])]
+    public function isTicketReady(): bool
+    {
+        return null !== $this->ticket;
+    }
+
+    /** Inscription définitive (gratuite, ou payée) : elle donne droit à un billet. */
+    public function isConfirmed(): bool
+    {
+        return \in_array($this->status, [RegistrationStatus::Confirmed, RegistrationStatus::Paid], true);
     }
 }

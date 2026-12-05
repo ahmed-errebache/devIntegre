@@ -10,6 +10,7 @@ use App\Entity\User;
 use App\Enum\RegistrationStatus;
 use App\Payment\PaymentGateway;
 use App\Payment\PaymentUnavailableException;
+use App\Ticket\TicketRequester;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -40,6 +41,7 @@ final class RegistrationProcessor implements ProcessorInterface
         private readonly EntityManagerInterface $em,
         private readonly Security $security,
         private readonly PaymentGateway $paymentGateway,
+        private readonly TicketRequester $ticketRequester,
     ) {
     }
 
@@ -54,6 +56,10 @@ final class RegistrationProcessor implements ProcessorInterface
 
         if (RegistrationStatus::PendingPayment === $registration->getStatus()) {
             $this->startPayment($registration);
+        } else {
+            // Gratuit : confirmé tout de suite. Le billet part en asynchrone (RabbitMQ -> worker),
+            // APRÈS le commit : le worker doit trouver l'inscription en base.
+            $this->ticketRequester->request($registration);
         }
 
         return $registration;

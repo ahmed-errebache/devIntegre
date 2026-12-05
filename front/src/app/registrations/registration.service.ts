@@ -12,6 +12,8 @@ export interface RegistrationItem {
   status: 'confirmed' | 'pending_payment' | 'paid';
   /** Page de paiement Stripe, pour un événement payant (ticket 2). */
   checkoutUrl: string | null;
+  /** Le billet PDF a été généré par le worker (ticket 3). */
+  ticketReady: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -31,6 +33,11 @@ export class RegistrationService {
       { event: `/api/events/${eventId}` },
       { headers: { 'Content-Type': 'application/ld+json' } },
     );
+  }
+
+  /** Le PDF du billet. En blob via HttpClient pour que l'intercepteur ajoute le JWT. */
+  downloadTicket(registrationId: number): Observable<Blob> {
+    return this.http.get(`/api/registrations/${registrationId}/ticket`, { responseType: 'blob' });
   }
 
   cancel(registrationId: number): Observable<void> {

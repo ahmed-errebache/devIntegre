@@ -59,6 +59,11 @@ import { EventItem, EventService } from './event.service';
             @if (registration?.status === 'pending_payment' && registration?.checkoutUrl) {
               <a class="button" [href]="registration?.checkoutUrl">Payer</a>
             }
+            @if (registration?.ticketReady) {
+              <button type="button" class="secondary" (click)="downloadTicket(registration)">
+                Mon billet
+              </button>
+            }
             @if (registration) {
               <button
                 type="button"
@@ -151,6 +156,26 @@ export class EventList implements OnInit {
       },
       error: (err) => this.failAction(event.id, err),
     });
+  }
+
+  protected downloadTicket(registration: RegistrationItem): void {
+    this.registrationService.downloadTicket(registration.id).subscribe({
+      next: (pdf) => {
+        // Le navigateur ne peut pas télécharger directement (le JWT est dans un en-tête) :
+        // on crée un lien temporaire vers le PDF reçu, et on le « clique ».
+        const url = URL.createObjectURL(pdf);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `billet-${registration.id}.pdf`;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (err) => this.failAction(this.eventIdOf(registration), err),
+    });
+  }
+
+  private eventIdOf(registration: RegistrationItem): number {
+    return Number(registration.event.split('/').pop());
   }
 
   /** Charge les événements et mes inscriptions en parallèle. */
